@@ -80,7 +80,7 @@ class BEVFusion(Base3DFusionModel):
                     self.loss_scale[name] = 1.0
 
         self.init_weights()
-
+        self.loss_scale= { "object": 1.0, "map": 1.0 }
     def init_weights(self) -> None:
         if "camera" in self.encoders:
             self.encoders["camera"]["backbone"].init_weights()
@@ -261,8 +261,14 @@ class BEVFusion(Base3DFusionModel):
         x = self.decoder["backbone"](x)
         x = self.decoder["neck"](x)
 
+        
+            
         if self.training:
             outputs = {}
+            total_losses = {}  # 用于暂存两个 head 的总 loss
+            raw_losses = {}    # 用于暂存每个 head 的原始 loss（未乘以 loss_scale）
+
+            # 第一次 forward，每个 head 的 loss 全部计算
             for type, head in self.heads.items():
                 if type == "object":
                     pred_dict = head(x, metas)
@@ -271,11 +277,31 @@ class BEVFusion(Base3DFusionModel):
                     losses = head(x, gt_masks_bev)
                 else:
                     raise ValueError(f"unsupported head: {type}")
-                for name, val in losses.items():
+
+                # 汇总所有 loss 的和，用于计算比例
+                total_loss = sum(val for val in losses.values() if val.requires_grad)
+                total_losses[type] = total_loss
+                raw_losses[type] = losses
+
+            # --- Step 2: 计算比值 & 设置 loss_scale ---
+            loss_types = list(total_losses.keys())
+            if len(loss_types) == 2:
+                loss_0, loss_1 = total_losses[loss_types[0]], total_losses[loss_types[1]]
+                ratio = loss_0.detach() / (loss_1.detach() + 1e-6)  # 加eps防止除0
+                self.loss_scale[loss_types[0]] = 1.0
+                self.loss_scale[loss_types[1]] = ratio.item()  # 可选也做 clip 限制
+            else:
+                # 若只有一个 head 或其他情况，使用默认 scale
+                for t in loss_types:
+                    self.loss_scale[t] = 1.0
+
+            # --- Step 3: 应用 scale 并填入输出 ---
+            for type in raw_losses:
+                for name, val in raw_losses[type].items():
                     if val.requires_grad:
                         outputs[f"loss/{type}/{name}"] = val * self.loss_scale[type]
                     else:
-                        outputs[f"stats/{type}/{name}"] = val
+                        outputs[f"stats/{type}/{name}"] = val   
             return outputs
         else:
             outputs = [{} for _ in range(batch_size)]

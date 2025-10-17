@@ -2,6 +2,8 @@ import argparse
 import copy
 import os
 import random
+
+#os.environ["CUDA_VISIBLE_DEVICES"] = "1,4,5,7"
 import time
 
 import numpy as np
@@ -18,6 +20,7 @@ from mmdet3d.utils import get_root_logger, convert_sync_batchnorm, recursive_eva
 
 
 def main():
+    
     dist.init()
 
     parser = argparse.ArgumentParser()
@@ -49,7 +52,6 @@ def main():
 
     # log some basic info
     logger.info(f"Config:\n{cfg.pretty_text}")
-
     # set random seeds
     if cfg.seed is not None:
         logger.info(
@@ -64,15 +66,26 @@ def main():
             torch.backends.cudnn.benchmark = False
 
     datasets = [build_dataset(cfg.data.train)]
-
     model = build_model(cfg.model)
     model.init_weights()
     if cfg.get("sync_bn", None):
         if not isinstance(cfg["sync_bn"], dict):
             cfg["sync_bn"] = dict(exclude=[])
-        model = convert_sync_batchnorm(model, exclude=cfg["sync_bn"]["exclude"])
+        model = conver_sync_batchnorm(model, exclude=cfg["sync_bn"]["exclude"])
 
     logger.info(f"Model:\n{model}")
+    # model.encoders.load_state_dict(map_state_dict, strict=True)
+    # 加载第一个和第二个 .pth 文件
+    # second_pth = torch.load('/home/zhaojin/work_dirs/bev/bevfusion/runs/mutil_3epoch_59_54/det.pth')
+    # first_pth = torch.load('/home/zhaojin/work_dirs/bev/bevfusion/runs/run-52d713f2-eabd49ec/encoder_only.pth')
+    # model.load_state_dict(second_pth, strict=False)
+    # model.load_state_dict(first_pth, strict=False)
+    # for param in model.encoders.parameters():
+    #     param.requires_grad = False
+    # for name, param in model.encoders.named_parameters():
+    #     if param.requires_grad:
+    #         raise RuntimeError(f"Parameter {name} is not frozen!")
+    # print("All encoder parameters are properly frozen.")
     train_model(
         model,
         datasets,

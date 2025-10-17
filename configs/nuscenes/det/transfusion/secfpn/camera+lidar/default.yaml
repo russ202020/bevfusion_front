@@ -58,5 +58,8 @@ lr_config: null
 
 optimizer:
   lr: 2.0e-4
+  # paramwise_cfg:
+  #   custom_keys:
+  #     encoders:{lr_mult: 0.0}
 
 max_epochs: 6

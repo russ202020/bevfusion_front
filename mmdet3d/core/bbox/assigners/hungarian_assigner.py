@@ -120,7 +120,23 @@ class HungarianAssigner3D(BaseAssigner):
         cost = cls_cost + reg_cost + iou_cost
 
         # 3. do Hungarian matching on CPU using linear_sum_assignment
-        cost = cost.detach().cpu()
+        # cost = cost.detach().cpu()
+        cost = cost.detach().cpu().numpy()
+        import numpy as np
+
+        # 检查非法值
+        if not np.isfinite(cost).all():
+            print("[Warning] Invalid entries in cost matrix detected, skip this assign step.")
+            assigned_gt_inds[:] = 0
+            return AssignResult(num_gts, assigned_gt_inds, None, labels=assigned_labels)
+
+        # 限制匹配规模，避免超大矩阵卡死
+        if cost.shape[0] > 300 or cost.shape[1] > 300:  # 这个阈值可调
+            print(f"[Warning] cost matrix too large ({cost.shape}), skipping Hungarian matching.")
+            assigned_gt_inds[:] = 0
+            return AssignResult(num_gts, assigned_gt_inds, None, labels=assigned_labels)
+
+
         if linear_sum_assignment is None:
             raise ImportError('Please run "pip install scipy" '
                               'to install scipy first.')

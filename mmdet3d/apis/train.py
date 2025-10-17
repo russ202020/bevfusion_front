@@ -51,7 +51,6 @@ def train_model(
         broadcast_buffers=False,
         find_unused_parameters=find_unused_parameters,
     )
-
     # build runner
     optimizer = build_optimizer(model, cfg.optimizer)
 

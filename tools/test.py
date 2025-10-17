@@ -163,7 +163,7 @@ def main():
     # init distributed env first, since logger depends on the dist info.
     # distributed = True
     distributed = False
-
+    print(cfg.data)
     # set random seeds
     if args.seed is not None:
         set_random_seed(args.seed, deterministic=args.deterministic)

@@ -14,8 +14,12 @@ def sigmoid_xent_loss(
     targets: torch.Tensor,
     reduction: str = "mean",
 ) -> torch.Tensor:
+    
     inputs = inputs.float()
     targets = targets.float()
+    if targets.numel() == 0:
+        # 空 tensor，直接返回 0 loss
+        return torch.tensor(0.0, device=inputs.device, requires_grad=True)
     return F.binary_cross_entropy_with_logits(inputs, targets, reduction=reduction)
 
 
@@ -28,6 +32,8 @@ def sigmoid_focal_loss(
 ) -> torch.Tensor:
     inputs = inputs.float()
     targets = targets.float()
+    if targets.numel() == 0:
+        return torch.tensor(0.0, device=inputs.device, requires_grad=True)
     p = torch.sigmoid(inputs)
     ce_loss = F.binary_cross_entropy_with_logits(inputs, targets, reduction="none")
     p_t = p * targets + (1 - p) * (1 - targets)
@@ -129,10 +135,10 @@ class BEVSegmentationHead(nn.Module):
                 if self.loss == "xent":
                     loss = sigmoid_xent_loss(x[:, index], target[:, index])
                 elif self.loss == "focal":
-                    loss = sigmoid_focal_loss(x[:, index], target[:, index])
+                    loss = sigmoid_focal_loss(x[:, index], target[:, index])                                                                                                                                         
                 else:
                     raise ValueError(f"unsupported loss: {self.loss}")
                 losses[f"{name}/{self.loss}"] = loss
             return losses
-        else:
+        else:                                                                                                 
             return torch.sigmoid(x)
