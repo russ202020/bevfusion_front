@@ -1,0 +1,10 @@
+rsync -av --exclude="subfolder" source_folder target_folder
+www.github.com new repository
+
+git init
+git add .
+git config --global user.name russ202020
+git config --global user.email 2243773473@qq.com 
+git commit -m "initial commit"
+git remote set-url origin https://github.com/russ202020/bevfusion_front.git
+git push
